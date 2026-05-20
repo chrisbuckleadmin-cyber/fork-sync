@@ -1,0 +1,33 @@
+name: Sync all forks with upstream
+
+on:
+  schedule:
+    - cron: '0 6 * * *'  # Daily at 6am UTC
+  workflow_dispatch:       # Allow manual trigger
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync all forked repos
+        env:
+          GH_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+        run: |
+          echo "Discovering all forks for chrisbuckleadmin-cyber..."
+
+          # List all forked repos with their parent info
+          forks=$(gh repo list chrisbuckleadmin-cyber --fork --json name,parent --limit 100)
+
+          echo "$forks" | jq -r '.[] | "\(.name) \(.parent.owner.login)/\(.parent.name)"' | while read -r fork_name upstream; do
+            echo ""
+            echo "=== Syncing $fork_name from $upstream ==="
+
+            if gh repo sync "chrisbuckleadmin-cyber/$fork_name" --source "$upstream" 2>&1; then
+              echo "OK: $fork_name synced successfully"
+            else
+              echo "WARN: $fork_name sync failed (may need manual attention)"
+            fi
+          done
+
+          echo ""
+          echo "=== Sync complete ==="
